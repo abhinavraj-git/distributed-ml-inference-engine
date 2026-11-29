@@ -5,7 +5,7 @@
 - [x] f1-3 Model run and RabbitMQ warm-up
 - [x] f2-1 Express API skeleton
 - [x] f2-2 Prisma schema and first migration
-- [ ] f2-3 Queue publisher and topology
+- [x] f2-3 Queue publisher and topology
 - [ ] f3-1 POST /jobs: write first, then publish
 - [ ] f3-2 GET /jobs/:id
 - [ ] f4-1 Worker model module
