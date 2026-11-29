@@ -1,0 +1,32 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum JobStatus {
+  queued
+  processing
+  done
+  failed
+}
+
+model Job {
+  id          String    @id @default(uuid()) @db.Uuid
+  text        String
+  status      JobStatus @default(queued)
+  label       String?
+  score       Float?
+  attempts    Int       @default(0)
+  error       String?
+  apiKey      String    @map("api_key")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  publishedAt DateTime? @map("published_at")
+  startedAt   DateTime? @map("started_at")
+  completedAt DateTime? @map("completed_at")
+
+  @@index([status, createdAt])
+  @@map("jobs")
+}
