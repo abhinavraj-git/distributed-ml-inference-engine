@@ -1,0 +1,11 @@
+# f1-3 Tasks
+
+- [x] 1. Create the venv with `/opt/homebrew/bin/python3.11 -m venv ~/venvs/ie-model`, then run `~/venvs/ie-model/bin/pip install --upgrade pip`. Check that `~/venvs/ie-model/bin/python --version` shows 3.11.x. Files: `~/venvs/ie-model`
+- [x] 2. Fetch pytorch.org/get-started/locally and read the exact pip command for Stable / Mac / Pip / Python. Run it with the venv's pip. If the page can't be read, stop. Files: `~/venvs/ie-model`
+- [x] 3. Install `transformers` with the venv's pip. Files: `~/venvs/ie-model`
+- [x] 4. Run the inline model check with the venv's python. Build `pipeline("sentiment-analysis", model="distilbert/distilbert-base-uncased-finetuned-sst-2-english")` once, call it once on `["Delivery was fast", "It broke after one day"]`, and print each result. Check for one `POSITIVE` and one `NEGATIVE`, each with a score. Files: `~/venvs/ie-model` (model cached in `~/.cache/huggingface`)
+- [x] 5. Create `~/scratch/rabbit-tutorials`, run `npm init -y` there, then `npm install amqplib`. Files: `~/scratch/rabbit-tutorials/package.json`, `~/scratch/rabbit-tutorials/package-lock.json`, `~/scratch/rabbit-tutorials/node_modules`
+- [x] 6. Fetch the official RabbitMQ JavaScript "Hello World" tutorial and write `send.js` and `receive.js` exactly as shown, with two changes: `amqp.connect(process.env.RABBITMQ_URL, …)` replaces `'amqp://localhost'`, and in `receive.js`, `{ noAck: false }` plus `channel.ack(msg)` after the log. Files: `~/scratch/rabbit-tutorials/send.js`, `~/scratch/rabbit-tutorials/receive.js`
+- [x] 7. Fetch the official RabbitMQ JavaScript "Work Queues" tutorial and write `new_task.js` and `worker.js` exactly as shown. The only change is `amqp.connect(process.env.RABBITMQ_URL, …)`. Check that `worker.js` keeps `prefetch(1)`, `noAck: false` and `channel.ack(msg)`. Files: `~/scratch/rabbit-tutorials/new_task.js`, `~/scratch/rabbit-tutorials/worker.js`
+- [x] 8. Check that no tutorial file contains `noAck: true`, `requeue` or a hard-coded password. Files: `~/scratch/rabbit-tutorials/*.js`
+- [x] 9. Run `(cd ~/scratch/rabbit-tutorials && npm ls amqplib)` and check that it lists `amqplib`. Do not start `worker.js`, `receive.js` or any other long-running process. Files: none
