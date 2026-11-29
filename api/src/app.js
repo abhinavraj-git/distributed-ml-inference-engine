@@ -18,7 +18,10 @@ app.use((req, res, next) => {
   next();
 });
 
-// Routes are mounted here.
+// TEMPORARY dev stub until f7-1 (API keys): every request acts as key "dev".
+app.use((req, res, next) => { req.apiKey = 'dev'; next(); });
+
+app.use('/jobs', require('./routes/jobs'));
 
 app.use(notFound);
 app.use(errorHandler);
