@@ -3,7 +3,7 @@
 - [x] f1-1 Toolchain, repo skeleton, control files
 - [x] f1-2 Infrastructure containers: Postgres, Redis, RabbitMQ
 - [x] f1-3 Model run and RabbitMQ warm-up
-- [ ] f2-1 Express API skeleton
+- [x] f2-1 Express API skeleton
 - [ ] f2-2 Prisma schema and first migration
 - [ ] f2-3 Queue publisher and topology
 - [ ] f3-1 POST /jobs: write first, then publish
