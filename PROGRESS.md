@@ -1,7 +1,7 @@
 # Progress
 
 - [x] f1-1 Toolchain, repo skeleton, control files
-- [ ] f1-2 Infrastructure containers: Postgres, Redis, RabbitMQ
+- [x] f1-2 Infrastructure containers: Postgres, Redis, RabbitMQ
 - [ ] f1-3 Model run and RabbitMQ warm-up
 - [ ] f2-1 Express API skeleton
 - [ ] f2-2 Prisma schema and first migration
