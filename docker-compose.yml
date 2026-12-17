@@ -62,6 +62,8 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     restart: unless-stopped
 
   # No container_name or replicas: scale with --scale worker=N.

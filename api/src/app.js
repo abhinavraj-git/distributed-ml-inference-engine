@@ -2,6 +2,7 @@ const express = require('express');
 const { logger } = require('./config');
 const { notFound, errorHandler } = require('./middleware/errors');
 const { requireApiKey } = require('./middleware/apiKey');
+const { rateLimit } = require('./middleware/rateLimit');
 
 const app = express();
 
@@ -19,7 +20,7 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use('/jobs', requireApiKey, require('./routes/jobs'));
+app.use('/jobs', requireApiKey, rateLimit, require('./routes/jobs'));
 
 app.use(notFound);
 app.use(errorHandler);

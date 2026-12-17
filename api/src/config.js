@@ -2,7 +2,13 @@ const pino = require('pino');
 
 const logger = pino();
 const PORT = 3000;
-const REQUIRED = ['DATABASE_URL', 'RABBITMQ_URL'];
+const REQUIRED = ['DATABASE_URL', 'RABBITMQ_URL', 'REDIS_URL'];
+
+// A positive whole number, or null for anything else (0, negatives, decimals, empty).
+function parseRateLimit(raw) {
+  const text = String(raw ?? '').trim();
+  return /^[1-9]\d*$/.test(text) ? Number(text) : null;
+}
 
 // Comma-separated keys; entries are trimmed and empty entries are dropped.
 function parseApiKeys(raw) {
@@ -27,12 +33,19 @@ function loadConfig() {
     logger.fatal('API_KEYS has no keys');
     process.exit(1);
   }
+  const rateLimitPerMin = parseRateLimit(process.env.RATE_LIMIT_PER_MIN);
+  if (rateLimitPerMin === null) {
+    logger.fatal('RATE_LIMIT_PER_MIN must be a positive whole number');
+    process.exit(1);
+  }
   return {
     databaseUrl: process.env.DATABASE_URL,
     rabbitmqUrl: process.env.RABBITMQ_URL,
+    redisUrl: process.env.REDIS_URL,
     port: PORT,
     apiKeys,
+    rateLimitPerMin,
   };
 }
 
-module.exports = { logger, loadConfig, parseApiKeys, PORT };
+module.exports = { logger, loadConfig, parseApiKeys, parseRateLimit, PORT };
