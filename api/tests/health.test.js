@@ -1,6 +1,6 @@
 const request = require('supertest');
 
-// f9-1: GET /health. src/db, ioredis, the publisher and the rate limiter are mocked,
+// f9-1: GET /health. f9-3 adds deploy: 'f9-3' to every response. src/db, ioredis, the publisher and the rate limiter are mocked,
 // so nothing connects to Postgres, Redis or RabbitMQ.
 
 const mockState = {
@@ -77,7 +77,13 @@ describe('GET /health', () => {
   test('200 with all three ok when every check passes', async () => {
     const res = await request(app).get('/health');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ status: 'ok', postgres: 'ok', redis: 'ok', rabbitmq: 'ok' });
+    expect(res.body).toEqual({
+      status: 'ok',
+      postgres: 'ok',
+      redis: 'ok',
+      rabbitmq: 'ok',
+      deploy: 'f9-3',
+    });
     expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
     expect(publisher.depth).toHaveBeenCalledTimes(1);
   });
@@ -92,35 +98,65 @@ describe('GET /health', () => {
     mockState.postgres = fail('PrismaClientKnownRequestError');
     const res = await request(app).get('/health');
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ status: 'error', postgres: 'error', redis: 'ok', rabbitmq: 'ok' });
+    expect(res.body).toEqual({
+      status: 'error',
+      postgres: 'error',
+      redis: 'ok',
+      rabbitmq: 'ok',
+      deploy: 'f9-3',
+    });
   });
 
   test('503 with only redis marked when redis ping rejects', async () => {
     mockState.ping = fail('MaxRetriesPerRequestError');
     const res = await request(app).get('/health');
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ status: 'error', postgres: 'ok', redis: 'error', rabbitmq: 'ok' });
+    expect(res.body).toEqual({
+      status: 'error',
+      postgres: 'ok',
+      redis: 'error',
+      rabbitmq: 'ok',
+      deploy: 'f9-3',
+    });
   });
 
   test('503 with only redis marked when ping reply is not PONG', async () => {
     mockState.ping = () => Promise.resolve('NOPE');
     const res = await request(app).get('/health');
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ status: 'error', postgres: 'ok', redis: 'error', rabbitmq: 'ok' });
+    expect(res.body).toEqual({
+      status: 'error',
+      postgres: 'ok',
+      redis: 'error',
+      rabbitmq: 'ok',
+      deploy: 'f9-3',
+    });
   });
 
   test('503 with only rabbitmq marked when depth() returns null', async () => {
     mockState.depth = () => Promise.resolve(null);
     const res = await request(app).get('/health');
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ status: 'error', postgres: 'ok', redis: 'ok', rabbitmq: 'error' });
+    expect(res.body).toEqual({
+      status: 'error',
+      postgres: 'ok',
+      redis: 'ok',
+      rabbitmq: 'error',
+      deploy: 'f9-3',
+    });
   });
 
   test('503 with only rabbitmq marked when depth() rejects', async () => {
     mockState.depth = fail('Error');
     const res = await request(app).get('/health');
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ status: 'error', postgres: 'ok', redis: 'ok', rabbitmq: 'error' });
+    expect(res.body).toEqual({
+      status: 'error',
+      postgres: 'ok',
+      redis: 'ok',
+      rabbitmq: 'error',
+      deploy: 'f9-3',
+    });
   });
 
   test('depth 0 counts as ok (only null is a failure)', async () => {
@@ -141,6 +177,7 @@ describe('GET /health', () => {
       postgres: 'error',
       redis: 'error',
       rabbitmq: 'error',
+      deploy: 'f9-3',
     });
   });
 
@@ -184,7 +221,13 @@ describe('GET /health', () => {
     const res = await request(app).get('/health');
     const elapsed = Date.now() - start;
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ status: 'error', postgres: 'ok', redis: 'error', rabbitmq: 'ok' });
+    expect(res.body).toEqual({
+      status: 'error',
+      postgres: 'ok',
+      redis: 'error',
+      rabbitmq: 'ok',
+      deploy: 'f9-3',
+    });
     expect(elapsed).toBeGreaterThanOrEqual(900);
     expect(elapsed).toBeLessThan(2000);
     const warned = logger.warn.mock.calls.find(([obj]) => obj && obj.check === 'redis');
@@ -204,6 +247,7 @@ describe('GET /health', () => {
       postgres: 'error',
       redis: 'error',
       rabbitmq: 'error',
+      deploy: 'f9-3',
     });
     expect(elapsed).toBeLessThan(2000);
   });
@@ -230,6 +274,37 @@ describe('GET /health', () => {
     expect(Object.keys(call[0]).sort()).toEqual(['check', 'code', 'name']);
     expect(call[0].name).toBe('PgError');
     expect(JSON.stringify(logger.warn.mock.calls)).not.toContain('secret://');
+  });
+});
+
+describe('GET /health deploy field (f9-3)', () => {
+  test("200 body has deploy 'f9-3' after the four unchanged fields", async () => {
+    const res = await request(app).get('/health');
+    expect(res.status).toBe(200);
+    expect(Object.keys(res.body)).toEqual(['status', 'postgres', 'redis', 'rabbitmq', 'deploy']);
+    expect(res.body.deploy).toBe('f9-3');
+    expect(res.text).toContain('"deploy":"f9-3"');
+  });
+
+  test("503 body also has deploy 'f9-3' and unchanged check fields", async () => {
+    mockState.postgres = fail('E1');
+    const res = await request(app).get('/health');
+    expect(res.status).toBe(503);
+    expect(Object.keys(res.body)).toEqual(['status', 'postgres', 'redis', 'rabbitmq', 'deploy']);
+    expect(res.body).toEqual({
+      status: 'error',
+      postgres: 'error',
+      redis: 'ok',
+      rabbitmq: 'ok',
+      deploy: 'f9-3',
+    });
+  });
+
+  test('deploy is a constant string on every response, timeouts included', async () => {
+    mockState.depth = () => new Promise(() => {});
+    const res = await request(app).get('/health');
+    expect(res.status).toBe(503);
+    expect(res.body.deploy).toBe('f9-3');
   });
 });
 
