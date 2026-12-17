@@ -21,7 +21,7 @@ function loadApp({ findUnique }) {
       update: jest.fn(),
     },
   };
-  const publisher = { init: jest.fn(), publish: jest.fn(), close: jest.fn() };
+  const publisher = { init: jest.fn(), publish: jest.fn(), depth: jest.fn(async () => 0), close: jest.fn() };
   let app;
   jest.isolateModules(() => {
     jest.doMock('../src/db', () => prisma);
@@ -169,6 +169,7 @@ dbDescribe('GET /jobs/:id with real Postgres', () => {
         init: jest.fn(),
         close: jest.fn(),
         publish: jest.fn(async () => {}),
+        depth: jest.fn(async () => 0),
       }));
       app = require('../src/app');
     });

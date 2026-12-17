@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import signal
 import time
 import uuid
 
@@ -23,6 +24,25 @@ MAX_DELAY_MS = 5000
 
 # Job delivery attempts before dead-lettering.
 MAX_ATTEMPTS = int(os.environ.get("MAX_ATTEMPTS", "3"))
+
+# Shutdown state, set in main() once consuming is set up.
+_conn = None
+_ch = None
+_stopping = False
+
+
+def _on_signal(signum, frame):
+    global _stopping
+    if _stopping:
+        return
+    _stopping = True
+    log.info("shutdown started signal=%s", signal.Signals(signum).name)
+    # pika runs this from its event dispatch, never mid-callback: the current
+    # message finishes, commits and acks before consuming stops.
+    try:
+        _conn.add_callback_threadsafe(_ch.stop_consuming)
+    except Exception as err:
+        log.warning("stop_consuming schedule failed error=%s", type(err).__name__)
 
 
 # Never log the URL or str(err): either may carry the credentials.
@@ -170,8 +190,21 @@ def main():
     declare_topology(ch)
     ch.basic_qos(prefetch_count=1)
     ch.basic_consume(queue=JOBS_QUEUE, on_message_callback=handle_message, auto_ack=False)
+    global _conn, _ch
+    _conn, _ch = conn, ch
+    signal.signal(signal.SIGTERM, _on_signal)
+    signal.signal(signal.SIGINT, _on_signal)
     log.info("worker ready queue=%s", JOBS_QUEUE)
     ch.start_consuming()
+    # Closing the connection returns any unacked delivery to the queue on the broker side.
+    try:
+        conn.close()
+    except Exception as err:
+        log.warning("connection close failed error=%s", type(err).__name__)
+    if _stopping:
+        log.info("shutdown complete")
+    else:
+        log.warning("consumer stopped without a signal")
 
 
 if __name__ == "__main__":
