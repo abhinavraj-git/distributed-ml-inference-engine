@@ -11,6 +11,7 @@ describe('loadConfig', () => {
     saved.API_KEYS = process.env.API_KEYS;
     saved.REDIS_URL = process.env.REDIS_URL;
     saved.RATE_LIMIT_PER_MIN = process.env.RATE_LIMIT_PER_MIN;
+    saved.MAX_QUEUE_DEPTH = process.env.MAX_QUEUE_DEPTH;
     exitSpy = jest.spyOn(process, 'exit').mockImplementation(() => {
       throw new Error('process.exit called');
     });
@@ -18,7 +19,7 @@ describe('loadConfig', () => {
   });
 
   afterEach(() => {
-    for (const k of ['DATABASE_URL', 'RABBITMQ_URL', 'API_KEYS', 'REDIS_URL', 'RATE_LIMIT_PER_MIN']) {
+    for (const k of ['DATABASE_URL', 'RABBITMQ_URL', 'API_KEYS', 'REDIS_URL', 'RATE_LIMIT_PER_MIN', 'MAX_QUEUE_DEPTH']) {
       if (saved[k] === undefined) delete process.env[k];
       else process.env[k] = saved[k];
     }
@@ -72,6 +73,7 @@ describe('loadConfig', () => {
     process.env.API_KEYS = 'k1,k2';
     process.env.REDIS_URL = 'redis://cache:6379';
     process.env.RATE_LIMIT_PER_MIN = '60';
+    process.env.MAX_QUEUE_DEPTH = '5000';
     expect(loadConfig()).toEqual({
       databaseUrl: 'postgres://db',
       rabbitmqUrl: 'amqp://mq',
@@ -79,6 +81,7 @@ describe('loadConfig', () => {
       port: 3000,
       apiKeys: ['k1', 'k2'],
       rateLimitPerMin: 60,
+      maxQueueDepth: 5000,
     });
     expect(PORT).toBe(3000);
     expect(exitSpy).not.toHaveBeenCalled();

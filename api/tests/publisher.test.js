@@ -28,9 +28,9 @@ describe('src/queue/publisher.js without RabbitMQ', () => {
     else process.env.RABBITMQ_URL = saved;
   });
 
-  test('exports exactly init, publish, close', () => {
+  test('exports exactly init, publish, depth, close', () => {
     const p = loadPublisher();
-    expect(Object.keys(p).sort()).toEqual(['close', 'init', 'publish']);
+    expect(Object.keys(p).sort()).toEqual(['close', 'depth', 'init', 'publish']);
   });
 
   test('init() rejects with "RABBITMQ_URL is not set" when the var is missing', async () => {

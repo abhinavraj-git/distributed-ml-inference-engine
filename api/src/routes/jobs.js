@@ -1,7 +1,14 @@
 const express = require('express');
 const { z } = require('zod');
-const { logger } = require('../config');
-const { publish } = require('../queue/publisher');
+const { logger, parsePositiveInt } = require('../config');
+const { publish, depth } = require('../queue/publisher');
+
+const RETRY_AFTER_SECONDS = 5;
+
+// Startup (loadConfig) guarantees MAX_QUEUE_DEPTH is a positive whole number.
+function maxQueueDepth() {
+  return parsePositiveInt(process.env.MAX_QUEUE_DEPTH);
+}
 
 const jobSchema = z.object({
   text: z.string().min(1).max(2000),
@@ -34,6 +41,16 @@ async function createJob(req, res, next) {
   if (!parsed.success) {
     const err = new Error(parsed.error.issues[0].message);
     err.status = 400;
+    return next(err);
+  }
+
+  // Backpressure before the insert, so a rejected job leaves no row.
+  // null means the depth is unknown: allow the request (fail open).
+  const queued = await depth();
+  if (queued !== null && queued > maxQueueDepth()) {
+    res.set('Retry-After', String(RETRY_AFTER_SECONDS));
+    const err = new Error('Queue is full');
+    err.status = 503;
     return next(err);
   }
 

@@ -419,7 +419,7 @@ describe('app wiring /jobs: key check, then limiter, then validation', () => {
         update: jest.fn(async () => ({})),
       },
     };
-    const publisher = { init: jest.fn(), publish: jest.fn(async () => {}), close: jest.fn() };
+    const publisher = { init: jest.fn(), publish: jest.fn(async () => {}), depth: jest.fn(async () => 0), close: jest.fn() };
     let app;
     let logger;
     jest.isolateModules(() => {
