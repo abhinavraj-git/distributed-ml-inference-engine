@@ -17,22 +17,25 @@ JOBS_QUEUE = "inference.jobs"
 DLX = "jobs.dlx"
 DLQ = "inference.jobs.dlq"
 
-MAX_ATTEMPTS = 10
+CONNECT_MAX_ATTEMPTS = 10
 BASE_DELAY_MS = 250
 MAX_DELAY_MS = 5000
+
+# Job delivery attempts before dead-lettering.
+MAX_ATTEMPTS = int(os.environ.get("MAX_ATTEMPTS", "3"))
 
 
 # Never log the URL or str(err): either may carry the credentials.
 def connect_with_retry(url, sleep=time.sleep):
-    for attempt in range(1, MAX_ATTEMPTS + 1):
+    for attempt in range(1, CONNECT_MAX_ATTEMPTS + 1):
         try:
             return pika.BlockingConnection(pika.URLParameters(url))
         except pika.exceptions.AMQPConnectionError as err:
-            if attempt == MAX_ATTEMPTS:
+            if attempt == CONNECT_MAX_ATTEMPTS:
                 log.warning(
                     "RabbitMQ connect failed attempt=%d/%d error=%s",
                     attempt,
-                    MAX_ATTEMPTS,
+                    CONNECT_MAX_ATTEMPTS,
                     type(err).__name__,
                 )
                 break
@@ -40,12 +43,12 @@ def connect_with_retry(url, sleep=time.sleep):
             log.warning(
                 "RabbitMQ connect failed, retrying attempt=%d/%d delay_ms=%d error=%s",
                 attempt,
-                MAX_ATTEMPTS,
+                CONNECT_MAX_ATTEMPTS,
                 delay_ms,
                 type(err).__name__,
             )
             sleep(delay_ms / 1000)
-    raise RuntimeError(f"RabbitMQ connection failed after {MAX_ATTEMPTS} attempts")
+    raise RuntimeError(f"RabbitMQ connection failed after {CONNECT_MAX_ATTEMPTS} attempts")
 
 
 # Must match api/src/queue/publisher.js exactly, or the broker answers PRECONDITION_FAILED.
@@ -58,6 +61,62 @@ def declare_topology(ch):
         durable=True,
         arguments={"x-dead-letter-exchange": DLX},
     )
+
+
+def maybe_fail(text):
+    if os.environ.get("TEST_HOOKS") == "1" and text == "__FAIL__":
+        raise RuntimeError("injected failure")
+
+
+def get_attempt(properties):
+    try:
+        return int(properties.headers["x-attempt"])
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return 1
+
+
+def decide(attempt, max_attempts):
+    return "retry" if attempt < max_attempts else "dead_letter"
+
+
+def republish(ch, body, attempt):
+    ch.basic_publish(
+        exchange="",
+        routing_key=JOBS_QUEUE,
+        body=body,
+        properties=pika.BasicProperties(
+            delivery_mode=2,
+            content_type="application/json",
+            headers={"x-attempt": attempt + 1},
+        ),
+    )
+
+
+def handle_failure(ch, method, properties, body, job_id, err):
+    tag = method.delivery_tag
+    attempt = get_attempt(properties)
+    if decide(attempt, MAX_ATTEMPTS) == "retry":
+        # Republish before ack: a crash in between duplicates the job, never loses it.
+        republish(ch, body, attempt)
+        ch.basic_ack(delivery_tag=tag)
+        log.warning(
+            "job_retry job_id=%s attempt=%d/%d error=%s",
+            job_id,
+            attempt,
+            MAX_ATTEMPTS,
+            type(err).__name__,
+        )
+    else:
+        # Commit the failure before nacking; the queue's DLX routes the message to the DLQ.
+        db.mark_failed(job_id, f"{type(err).__name__}: {err}")
+        ch.basic_nack(delivery_tag=tag, requeue=False)
+        log.warning(
+            "job_dead_lettered job_id=%s attempt=%d/%d error=%s",
+            job_id,
+            attempt,
+            MAX_ATTEMPTS,
+            type(err).__name__,
+        )
 
 
 def handle_message(ch, method, properties, body):
@@ -81,11 +140,17 @@ def handle_message(ch, method, properties, body):
         ch.basic_ack(delivery_tag=tag)
         return
 
-    result = model.predict([text])[0]
-    if db.complete(job_id, result["label"], result["score"]):
-        log.info("result_written job_id=%s", job_id)
-    else:
-        log.info("duplicate_skipped job_id=%s", job_id)
+    try:
+        maybe_fail(text)
+        result = model.predict([text])[0]
+        if db.complete(job_id, result["label"], result["score"]):
+            log.info("result_written job_id=%s", job_id)
+        else:
+            log.info("duplicate_skipped job_id=%s", job_id)
+    except Exception as err:
+        handle_failure(ch, method, properties, body, job_id, err)
+        return
+    # Outside the try: a failing ack must never trigger a republish.
     # Ack last: once acked, the broker forgets the message, so acking before the commit
     # could lose the job on a crash. Acking after it at worst redelivers, and the
     # guarded SQL in db.py makes a redelivery harmless.
