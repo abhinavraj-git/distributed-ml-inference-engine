@@ -10,7 +10,7 @@
   - Temporary dev stub: `api/src/app.js` sets `req.apiKey = "dev"` on every request; remove it in f7-1 (API keys).
 - [x] f3-2 GET /jobs/:id
 - [x] f4-1 Worker model module
-- [ ] f4-2 Worker state transitions in SQL
+- [x] f4-2 Worker state transitions in SQL
 - [ ] f4-3 Consume loop with ack
 - [ ] f5-1 Dockerfiles for API and worker
 - [ ] f5-2 Compose services and smoke test
