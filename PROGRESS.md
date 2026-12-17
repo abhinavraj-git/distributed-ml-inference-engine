@@ -19,7 +19,7 @@
   - Removed the temporary `"dev"` stub from `api/src/app.js`; `req.apiKey` now comes from the `X-API-Key` header, checked against `API_KEYS`.
 - [x] f7-2 Redis rate limiter
 - [x] f7-3 Queue-depth backpressure
-- [ ] f8-1 The sweeper
+- [x] f8-1 The sweeper
 - [ ] f8-2 Graceful shutdown
 - [ ] f8-3 The chaos test
 - [ ] f9-1 GET /health, lint/format config, CI workflow
