@@ -8,7 +8,7 @@
 - [x] f2-3 Queue publisher and topology
 - [x] f3-1 POST /jobs: write first, then publish
   - Temporary dev stub: `api/src/app.js` sets `req.apiKey = "dev"` on every request; remove it in f7-1 (API keys).
-- [ ] f3-2 GET /jobs/:id
+- [x] f3-2 GET /jobs/:id
 - [ ] f4-1 Worker model module
 - [ ] f4-2 Worker state transitions in SQL
 - [ ] f4-3 Consume loop with ack

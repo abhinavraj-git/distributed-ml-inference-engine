@@ -48,7 +48,55 @@ async function createJob(req, res, next) {
   res.status(202).json({ jobId: job.id, status: 'queued' });
 }
 
+const idSchema = z.uuid();
+
+// Unknown and malformed ids share one error; the id is never echoed back.
+function notFoundError() {
+  const err = new Error('Job not found');
+  err.status = 404;
+  return err;
+}
+
+function toJobResponse(job) {
+  return {
+    jobId: job.id,
+    status: job.status,
+    result: job.label === null ? null : { label: job.label, score: job.score },
+    attempts: job.attempts,
+    createdAt: job.createdAt,
+    completedAt: job.completedAt,
+  };
+}
+
+async function getJob(req, res, next) {
+  // Reject malformed ids before Prisma: Postgres would fail the uuid cast with a 500.
+  const parsed = idSchema.safeParse(req.params.id);
+  if (!parsed.success) {
+    return next(notFoundError());
+  }
+
+  const prisma = require('../db');
+  const job = await prisma.job.findUnique({
+    where: { id: parsed.data },
+    select: {
+      id: true,
+      status: true,
+      label: true,
+      score: true,
+      attempts: true,
+      createdAt: true,
+      completedAt: true,
+    },
+  });
+  if (job === null) {
+    return next(notFoundError());
+  }
+
+  res.status(200).json(toJobResponse(job));
+}
+
 const router = express.Router();
 router.post('/', createJob);
+router.get('/:id', getJob);
 
 module.exports = router;
