@@ -1,5 +1,14 @@
 const request = require('supertest');
 
+// f7-1: /jobs requires X-API-Key from API_KEYS.
+const KEY = 'test-key-1';
+const savedApiKeys = process.env.API_KEYS;
+process.env.API_KEYS = `${KEY},other-key`;
+afterAll(() => {
+  if (savedApiKeys === undefined) delete process.env.API_KEYS;
+  else process.env.API_KEYS = savedApiKeys;
+});
+
 // Tests for GET /jobs/:id (f3-2). The unit suite mocks src/db and the
 // publisher so it runs without any services. The integration suite uses the
 // real Postgres and is skipped when DATABASE_URL is unset.
@@ -41,7 +50,7 @@ describe('GET /jobs/:id (mocked db)', () => {
     'malformed id %s returns 404 {error:"Job not found"} without calling findUnique',
     async (id) => {
       const { app, prisma } = loadApp({ findUnique: async () => null });
-      const res = await request(app).get(`/jobs/${id}`);
+      const res = await request(app).get(`/jobs/${id}`).set('X-API-Key', KEY);
       expect(res.status).toBe(404);
       expect(res.body).toEqual({ error: 'Job not found' });
       expect(prisma.job.findUnique).not.toHaveBeenCalled();
@@ -50,7 +59,7 @@ describe('GET /jobs/:id (mocked db)', () => {
 
   test('valid UUID with no row returns 404 {error:"Job not found"}', async () => {
     const { app, prisma } = loadApp({ findUnique: async () => null });
-    const res = await request(app).get('/jobs/00000000-0000-4000-8000-000000000000');
+    const res = await request(app).get('/jobs/00000000-0000-4000-8000-000000000000').set('X-API-Key', KEY);
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ error: 'Job not found' });
     expect(prisma.job.findUnique).toHaveBeenCalledTimes(1);
@@ -59,13 +68,13 @@ describe('GET /jobs/:id (mocked db)', () => {
     });
   });
 
-  test('findUnique does not select text or apiKey', async () => {
+  test('findUnique does not select text; selects apiKey for the ownership check', async () => {
     const { app, prisma } = loadApp({ findUnique: async () => null });
-    await request(app).get(`/jobs/${ID}`);
+    await request(app).get(`/jobs/${ID}`).set('X-API-Key', KEY);
     const { select } = prisma.job.findUnique.mock.calls[0][0];
     expect(select).toBeDefined();
     expect(select.text).toBeFalsy();
-    expect(select.apiKey).toBeFalsy();
+    expect(select.apiKey).toBe(true);
   });
 
   test('done row returns 200 with mapped shape and no text/apiKey', async () => {
@@ -79,10 +88,10 @@ describe('GET /jobs/:id (mocked db)', () => {
         createdAt: CREATED,
         completedAt: COMPLETED,
         text: 'secret text',
-        apiKey: 'dev',
+        apiKey: KEY,
       }),
     });
-    const res = await request(app).get(`/jobs/${ID}`);
+    const res = await request(app).get(`/jobs/${ID}`).set('X-API-Key', KEY);
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       jobId: ID,
@@ -107,9 +116,10 @@ describe('GET /jobs/:id (mocked db)', () => {
         attempts: 0,
         createdAt: CREATED,
         completedAt: null,
+        apiKey: KEY,
       }),
     });
-    const res = await request(app).get(`/jobs/${ID}`);
+    const res = await request(app).get(`/jobs/${ID}`).set('X-API-Key', KEY);
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       jobId: ID,
@@ -127,7 +137,7 @@ describe('GET /jobs/:id (mocked db)', () => {
         throw new Error('db down');
       },
     });
-    const res = await request(app).get(`/jobs/${ID}`);
+    const res = await request(app).get(`/jobs/${ID}`).set('X-API-Key', KEY);
     expect(res.status).toBe(500);
     expect(res.body).toEqual({ error: 'Internal Server Error' });
   });
@@ -173,12 +183,13 @@ dbDescribe('GET /jobs/:id with real Postgres', () => {
   test('POST then GET returns status queued and result null', async () => {
     const post = await request(app)
       .post('/jobs')
+      .set('X-API-Key', KEY)
       .send({ text: 'Delivery was fast and the product works great' });
     expect(post.status).toBe(202);
     const id = post.body.jobId;
     created.push(id);
 
-    const res = await request(app).get(`/jobs/${id}`);
+    const res = await request(app).get(`/jobs/${id}`).set('X-API-Key', KEY);
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       jobId: id,
@@ -192,7 +203,7 @@ dbDescribe('GET /jobs/:id with real Postgres', () => {
   });
 
   test('unknown valid UUID returns 404', async () => {
-    const res = await request(app).get('/jobs/00000000-0000-4000-8000-000000000000');
+    const res = await request(app).get('/jobs/00000000-0000-4000-8000-000000000000').set('X-API-Key', KEY);
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ error: 'Job not found' });
   });

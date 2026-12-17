@@ -5,7 +5,11 @@ const SECRET = 'hunter2-supersecret-pw';
 const FAKE_MQ = `amqp://app:${SECRET}@127.0.0.1:1/`;
 const FAKE_DB = `postgresql://app:${SECRET}@127.0.0.1:1/inference`;
 
-const saved = { db: process.env.DATABASE_URL, mq: process.env.RABBITMQ_URL };
+const saved = {
+  db: process.env.DATABASE_URL,
+  mq: process.env.RABBITMQ_URL,
+  keys: process.env.API_KEYS,
+};
 
 function flush() {
   return new Promise((r) => setImmediate(r));
@@ -53,6 +57,7 @@ function allLogText(logger) {
 beforeEach(() => {
   process.env.DATABASE_URL = FAKE_DB;
   process.env.RABBITMQ_URL = FAKE_MQ;
+  process.env.API_KEYS = 'test-key-1';
 });
 
 afterEach(() => {
@@ -62,6 +67,8 @@ afterEach(() => {
   else process.env.DATABASE_URL = saved.db;
   if (saved.mq === undefined) delete process.env.RABBITMQ_URL;
   else process.env.RABBITMQ_URL = saved.mq;
+  if (saved.keys === undefined) delete process.env.API_KEYS;
+  else process.env.API_KEYS = saved.keys;
 });
 
 describe('src/server.js', () => {
