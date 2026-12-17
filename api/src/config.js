@@ -5,10 +5,12 @@ const PORT = 3000;
 const REQUIRED = ['DATABASE_URL', 'RABBITMQ_URL', 'REDIS_URL'];
 
 // A positive whole number, or null for anything else (0, negatives, decimals, empty).
-function parseRateLimit(raw) {
+function parsePositiveInt(raw) {
   const text = String(raw ?? '').trim();
   return /^[1-9]\d*$/.test(text) ? Number(text) : null;
 }
+
+const parseRateLimit = parsePositiveInt;
 
 // Comma-separated keys; entries are trimmed and empty entries are dropped.
 function parseApiKeys(raw) {
@@ -38,6 +40,11 @@ function loadConfig() {
     logger.fatal('RATE_LIMIT_PER_MIN must be a positive whole number');
     process.exit(1);
   }
+  const maxQueueDepth = parsePositiveInt(process.env.MAX_QUEUE_DEPTH);
+  if (maxQueueDepth === null) {
+    logger.fatal('MAX_QUEUE_DEPTH must be a positive whole number');
+    process.exit(1);
+  }
   return {
     databaseUrl: process.env.DATABASE_URL,
     rabbitmqUrl: process.env.RABBITMQ_URL,
@@ -45,7 +52,8 @@ function loadConfig() {
     port: PORT,
     apiKeys,
     rateLimitPerMin,
+    maxQueueDepth,
   };
 }
 
-module.exports = { logger, loadConfig, parseApiKeys, parseRateLimit, PORT };
+module.exports = { logger, loadConfig, parseApiKeys, parsePositiveInt, parseRateLimit, PORT };

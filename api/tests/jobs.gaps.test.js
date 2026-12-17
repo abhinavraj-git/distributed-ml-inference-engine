@@ -17,7 +17,7 @@ const SECRET = 'hunter2-supersecret-pw';
 
 function loadApp({ create, update, publish }) {
   const prisma = { job: { create: jest.fn(create), update: jest.fn(update) } };
-  const publisher = { init: jest.fn(), publish: jest.fn(publish), close: jest.fn() };
+  const publisher = { init: jest.fn(), publish: jest.fn(publish), depth: jest.fn(async () => 0), close: jest.fn() };
   let app;
   let logger;
   jest.isolateModules(() => {
@@ -238,6 +238,7 @@ dbDescribe('POST /jobs with real Postgres', () => {
       jest.doMock('../src/queue/publisher', () => ({
         init: jest.fn(),
         close: jest.fn(),
+        depth: jest.fn(async () => 0),
         publish: jest.fn(async () => {
           if (failPublish) throw new Error('nack');
         }),

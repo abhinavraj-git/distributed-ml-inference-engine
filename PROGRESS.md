@@ -18,7 +18,7 @@
 - [x] f7-1 API keys and job ownership
   - Removed the temporary `"dev"` stub from `api/src/app.js`; `req.apiKey` now comes from the `X-API-Key` header, checked against `API_KEYS`.
 - [x] f7-2 Redis rate limiter
-- [ ] f7-3 Queue-depth backpressure
+- [x] f7-3 Queue-depth backpressure
 - [ ] f8-1 The sweeper
 - [ ] f8-2 Graceful shutdown
 - [ ] f8-3 The chaos test

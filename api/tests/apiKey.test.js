@@ -46,7 +46,7 @@ function loadApp({ findUnique = async () => null, create } = {}) {
       update: jest.fn(async () => ({})),
     },
   };
-  const publisher = { init: jest.fn(), publish: jest.fn(async () => {}), close: jest.fn() };
+  const publisher = { init: jest.fn(), publish: jest.fn(async () => {}), depth: jest.fn(async () => 0), close: jest.fn() };
   let app;
   let logger;
   jest.isolateModules(() => {
@@ -314,6 +314,7 @@ dbDescribe('GET /jobs/:id ownership with real Postgres', () => {
       jest.doMock('../src/queue/publisher', () => ({
         init: jest.fn(),
         close: jest.fn(),
+        depth: jest.fn(async () => 0),
         publish: jest.fn(async () => {}),
       }));
       app = require('../src/app');
