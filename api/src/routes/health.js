@@ -80,6 +80,7 @@ router.get('/', async (req, res, next) => {
       postgres,
       redis,
       rabbitmq,
+      deploy: 'f9-3',
     });
   } catch (err) {
     next(err);
