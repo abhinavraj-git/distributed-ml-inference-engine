@@ -59,7 +59,6 @@ describe('src/queue/publisher.js without RabbitMQ', () => {
 
 mqDescribe('src/queue/publisher.js with RabbitMQ', () => {
   let conn;
-  let ch;
 
   // Passive checks throw and close the channel on failure, so each check
   // uses a fresh channel on the separate test connection.

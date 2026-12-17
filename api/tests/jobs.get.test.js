@@ -21,7 +21,12 @@ function loadApp({ findUnique }) {
       update: jest.fn(),
     },
   };
-  const publisher = { init: jest.fn(), publish: jest.fn(), depth: jest.fn(async () => 0), close: jest.fn() };
+  const publisher = {
+    init: jest.fn(),
+    publish: jest.fn(),
+    depth: jest.fn(async () => 0),
+    close: jest.fn(),
+  };
   let app;
   jest.isolateModules(() => {
     jest.doMock('../src/db', () => prisma);
@@ -59,7 +64,9 @@ describe('GET /jobs/:id (mocked db)', () => {
 
   test('valid UUID with no row returns 404 {error:"Job not found"}', async () => {
     const { app, prisma } = loadApp({ findUnique: async () => null });
-    const res = await request(app).get('/jobs/00000000-0000-4000-8000-000000000000').set('X-API-Key', KEY);
+    const res = await request(app)
+      .get('/jobs/00000000-0000-4000-8000-000000000000')
+      .set('X-API-Key', KEY);
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ error: 'Job not found' });
     expect(prisma.job.findUnique).toHaveBeenCalledTimes(1);
@@ -204,7 +211,9 @@ dbDescribe('GET /jobs/:id with real Postgres', () => {
   });
 
   test('unknown valid UUID returns 404', async () => {
-    const res = await request(app).get('/jobs/00000000-0000-4000-8000-000000000000').set('X-API-Key', KEY);
+    const res = await request(app)
+      .get('/jobs/00000000-0000-4000-8000-000000000000')
+      .set('X-API-Key', KEY);
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ error: 'Job not found' });
   });

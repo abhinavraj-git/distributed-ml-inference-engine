@@ -19,7 +19,14 @@ describe('loadConfig', () => {
   });
 
   afterEach(() => {
-    for (const k of ['DATABASE_URL', 'RABBITMQ_URL', 'API_KEYS', 'REDIS_URL', 'RATE_LIMIT_PER_MIN', 'MAX_QUEUE_DEPTH']) {
+    for (const k of [
+      'DATABASE_URL',
+      'RABBITMQ_URL',
+      'API_KEYS',
+      'REDIS_URL',
+      'RATE_LIMIT_PER_MIN',
+      'MAX_QUEUE_DEPTH',
+    ]) {
       if (saved[k] === undefined) delete process.env[k];
       else process.env[k] = saved[k];
     }

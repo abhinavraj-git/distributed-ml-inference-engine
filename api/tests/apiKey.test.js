@@ -46,7 +46,12 @@ function loadApp({ findUnique = async () => null, create } = {}) {
       update: jest.fn(async () => ({})),
     },
   };
-  const publisher = { init: jest.fn(), publish: jest.fn(async () => {}), depth: jest.fn(async () => 0), close: jest.fn() };
+  const publisher = {
+    init: jest.fn(),
+    publish: jest.fn(async () => {}),
+    depth: jest.fn(async () => 0),
+    close: jest.fn(),
+  };
   let app;
   let logger;
   jest.isolateModules(() => {
@@ -185,7 +190,7 @@ describe('requireApiKey (unit)', () => {
 describe('app with requireApiKey', () => {
   test('unknown paths still return 404 without a key', async () => {
     const { app } = loadApp();
-    for (const res of [await request(app).get('/nope'), await request(app).get('/health')]) {
+    for (const res of [await request(app).get('/nope'), await request(app).get('/nope/deeper')]) {
       expect(res.status).toBe(404);
       expect(res.headers['content-type']).toMatch(/application\/json/);
     }

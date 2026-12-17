@@ -1,0 +1,32 @@
+# f9-1 Tasks
+
+- [x] 1. Delete `api/tests/.gitkeep`.
+- [x] 2. Create `api/src/routes/health.js`: an Express router whose `GET /` runs `checkPostgres` (lazy `require('../db')`, `SELECT 1`), `checkRedis` (a lazy ioredis client with the same options as `rateLimit.js`, a no-op `'error'` listener and `ping()` → `'PONG'`) and `checkRabbit` (`publisher.depth()`, where `null` → error) in parallel. Each check goes through `run()`/`withTimeout()` with `CHECK_TIMEOUT_MS = 1000` and logs only `{check, name, code}`. The route returns 200 `{status:'ok', postgres, redis, rabbitmq}`, or 503 `{status:'error', …}` with each field `'ok'`/`'error'`. Unexpected errors go to `next(err)`. Also export `router.close()`, which quits the Redis client.
+- [x] 3. Edit `api/src/app.js`: add `app.use('/health', require('./routes/health'))` after the request logger and before the `/jobs` line.
+- [x] 4. In `api/`, run `npm install -D eslint @eslint/js globals prettier`. This updates `api/package.json` and `api/package-lock.json`.
+- [x] 5. Read the config docs for the installed ESLint version (in `api/node_modules/eslint`). Create `api/eslint.config.js` as a CommonJS flat config:
+  - ignores `node_modules/` and `coverage/`
+  - `@eslint/js` recommended
+  - `**/*.js` with `sourceType: 'commonjs'`, `ecmaVersion: 'latest'` and `globals.node`
+  - `tests/**/*.js` with `globals.jest`
+  - `defineConfig` if the installed version recommends it
+- [x] 6. Create `api/.prettierrc.json` (`singleQuote: true`, `trailingComma: "all"`, `printWidth: 100`) and `api/.prettierignore` (`node_modules`, `package-lock.json`, `coverage`, `prisma/migrations`).
+- [x] 7. Edit `api/package.json`: add the scripts `"lint": "eslint ."`, `"format": "prettier --write ."` and `"format:check": "prettier --check ."`.
+- [x] 8. In `api/`, run `npx eslint .` and fix only the flagged lines in the files it names.
+- [x] 9. In `api/`, run `npx prettier --write .`, then `npx prettier --check .` until it passes. This changes only the files Prettier flags.
+- [x] 10. Run `~/venvs/ie-model/bin/pip install ruff`.
+- [x] 11. Create `worker/ruff.toml` per Ruff's docs: `target-version = "py311"` and `[lint] select = ["E4", "E7", "E9", "F"]`.
+- [x] 12. In `worker/`, run `~/venvs/ie-model/bin/ruff check .` and fix only the flagged lines in the files it names.
+- [x] 13. Confirm the current major versions of `actions/checkout`, `actions/setup-node` and `actions/setup-python` from their READMEs.
+- [x] 14. Create `.github/workflows/ci.yml` with `name: CI` and `on: [pull_request, push]`.
+  - **Job `api`**
+    - Working directory `api`.
+    - env: the three localhost URLs plus `API_KEYS=demo-key-1,bench-key` from `.env.example`. Leave `RATE_LIMIT_PER_MIN` and `MAX_QUEUE_DEPTH` unset.
+    - Services, each with a health check and ports mapped to localhost: `postgres:16`, `redis:7` and `rabbitmq:3-management`.
+    - Steps: checkout → setup-node 24 (npm cache) → `npm ci` → `npx prisma generate` → `npx prisma migrate deploy` → `npx eslint .` → `npx jest`.
+  - **Job `worker`**
+    - Working directory `worker`.
+    - env: `DATABASE_URL`.
+    - Service: `postgres:16`, with a health check.
+    - Steps: checkout → setup-python 3.11 (pip cache) → `pip install -r requirements.txt pytest ruff` → torch `+cpu` check → apply `../api/prisma/migrations/*/migration.sql` with psql (`ON_ERROR_STOP=1`) → `ruff check .` → `pytest`.
+  - No deploy steps.

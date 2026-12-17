@@ -164,7 +164,12 @@ describe('sweepOnce()', () => {
     expect(prisma.job.updateMany.mock.calls[0][0].where.id).toBe('a');
     const errs = logger.error.mock.calls.map((c) => c[0]);
     expect(errs).toContainEqual(
-      expect.objectContaining({ jobId: 'b', stage: 'publish', name: 'Error', code: 'ECHANNELCLOSED' }),
+      expect.objectContaining({
+        jobId: 'b',
+        stage: 'publish',
+        name: 'Error',
+        code: 'ECHANNELCLOSED',
+      }),
     );
   });
 

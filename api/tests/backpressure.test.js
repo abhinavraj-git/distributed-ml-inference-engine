@@ -52,12 +52,23 @@ describe('parsePositiveInt', () => {
     expect(parsePositiveInt(raw)).toBe(expected);
   });
 
-  test.each([['0'], ['-1'], ['-5000'], ['1.5'], ['5000.0'], [''], ['   '], ['abc'], [undefined], [null], [0], [-3], [2.5]])(
-    '%j -> null',
-    (raw) => {
-      expect(parsePositiveInt(raw)).toBeNull();
-    },
-  );
+  test.each([
+    ['0'],
+    ['-1'],
+    ['-5000'],
+    ['1.5'],
+    ['5000.0'],
+    [''],
+    ['   '],
+    ['abc'],
+    [undefined],
+    [null],
+    [0],
+    [-3],
+    [2.5],
+  ])('%j -> null', (raw) => {
+    expect(parsePositiveInt(raw)).toBeNull();
+  });
 
   test('parseRateLimit is still exported and behaves the same', () => {
     expect(typeof parseRateLimit).toBe('function');
@@ -141,7 +152,9 @@ function makeFakeAmqp({ checkQueue } = {}) {
   conn.createConfirmChannel = jest.fn(async () => confirm);
   conn.createChannel = jest.fn(async () => {
     const ch = makeChannel({
-      checkQueue: jest.fn(checkQueue || (async (q) => ({ queue: q, messageCount: 7, consumerCount: 0 }))),
+      checkQueue: jest.fn(
+        checkQueue || (async (q) => ({ queue: q, messageCount: 7, consumerCount: 0 })),
+      ),
     });
     plainChannels.push(ch);
     return ch;
@@ -406,7 +419,11 @@ describe('POST /jobs backpressure (mocked db and publisher)', () => {
   }
 
   const post = (app, body) =>
-    request(app).post('/jobs').set('Content-Type', 'application/json').set('X-API-Key', KEY).send(body);
+    request(app)
+      .post('/jobs')
+      .set('Content-Type', 'application/json')
+      .set('X-API-Key', KEY)
+      .send(body);
 
   test.each([[{}], [{ text: '' }], [{ text: 'x'.repeat(2001) }], [{ text: 5 }]])(
     'invalid body %j gets 400 and depth() is not called',
