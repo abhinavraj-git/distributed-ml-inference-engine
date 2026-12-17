@@ -1,3 +1,9 @@
+# Container URLs use service names; they override the localhost URLs in .env.
+x-app-env: &app-env
+  DATABASE_URL: postgresql://${POSTGRES_USER:?POSTGRES_USER must be set in .env}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@postgres:5432/${POSTGRES_DB:?POSTGRES_DB must be set in .env}
+  RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:?RABBITMQ_DEFAULT_USER must be set in .env}:${RABBITMQ_DEFAULT_PASS:?RABBITMQ_DEFAULT_PASS must be set in .env}@rabbitmq:5672
+  REDIS_URL: redis://redis:6379
+
 services:
   postgres:
     image: postgres:16
@@ -44,6 +50,31 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+
+  api:
+    build: ./api
+    ports:
+      - "3000:3000"
+    env_file: .env
+    environment: *app-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # No container_name or replicas: scale with --scale worker=N.
+  worker:
+    build: ./worker
+    env_file: .env
+    environment: *app-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
 
 volumes:
   pgdata: {}
