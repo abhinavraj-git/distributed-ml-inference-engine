@@ -15,10 +15,13 @@ def claim(job_id) -> bool:
         cur = conn.execute(
             "UPDATE jobs"
             " SET status = 'processing', attempts = attempts + 1, started_at = now()"
-            " WHERE id = %s",
+            " WHERE id = %s AND status IN ('queued', 'processing')"
+            " RETURNING id",
             (job_id,),
         )
-        return cur.rowcount == 1
+        changed = cur.fetchone() is not None
+        conn.commit()
+        return changed
 
 
 def complete(job_id, label, score) -> bool:
@@ -26,7 +29,10 @@ def complete(job_id, label, score) -> bool:
         cur = conn.execute(
             "UPDATE jobs"
             " SET status = 'done', label = %s, score = %s, completed_at = now()"
-            " WHERE id = %s",
+            " WHERE id = %s AND status <> 'done'"
+            " RETURNING id",
             (label, score, job_id),
         )
-        return cur.rowcount == 1
+        changed = cur.fetchone() is not None
+        conn.commit()
+        return changed

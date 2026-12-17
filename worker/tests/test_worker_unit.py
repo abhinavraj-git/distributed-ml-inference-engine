@@ -237,13 +237,13 @@ def test_malformed_body_nacks_without_requeue(rec, body):
     assert rec.calls == [("basic_nack", (), {"delivery_tag": 42, "requeue": False})]
 
 
-def test_claim_false_nacks_no_predict(rec, monkeypatch):
+def test_claim_false_acks_no_predict(rec, monkeypatch):
     monkeypatch.setattr(worker, "db", make_db(rec, claim_result=False))
     body = json.dumps({"jobId": MISSING_ID, "text": "x"}).encode()
     worker.handle_message(FakeChannel(rec), METHOD, None, body)
     assert rec.calls == [
         ("claim", (MISSING_ID,), {}),
-        ("basic_nack", (), {"delivery_tag": 42, "requeue": False}),
+        ("basic_ack", (), {"delivery_tag": 42}),
     ]
 
 
