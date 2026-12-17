@@ -86,9 +86,11 @@ async function getJob(req, res, next) {
       attempts: true,
       createdAt: true,
       completedAt: true,
+      apiKey: true,
     },
   });
-  if (job === null) {
+  // Another key's job gets the same 404 as an unknown id: no ownership oracle.
+  if (job === null || job.apiKey !== req.apiKey) {
     return next(notFoundError());
   }
 

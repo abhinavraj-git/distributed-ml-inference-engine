@@ -7,7 +7,6 @@
 - [x] f2-2 Prisma schema and first migration
 - [x] f2-3 Queue publisher and topology
 - [x] f3-1 POST /jobs: write first, then publish
-  - Temporary dev stub: `api/src/app.js` sets `req.apiKey = "dev"` on every request; remove it in f7-1 (API keys).
 - [x] f3-2 GET /jobs/:id
 - [x] f4-1 Worker model module
 - [x] f4-2 Worker state transitions in SQL
@@ -16,7 +15,8 @@
 - [x] f5-2 Compose services and smoke test
 - [x] f6-1 Idempotent claim/complete and ack-after-commit audit
 - [x] f6-2 Failure test hook, retries and dead-letter queue
-- [ ] f7-1 API keys and job ownership
+- [x] f7-1 API keys and job ownership
+  - Removed the temporary `"dev"` stub from `api/src/app.js`; `req.apiKey` now comes from the `X-API-Key` header, checked against `API_KEYS`.
 - [ ] f7-2 Redis rate limiter
 - [ ] f7-3 Queue-depth backpressure
 - [ ] f8-1 The sweeper

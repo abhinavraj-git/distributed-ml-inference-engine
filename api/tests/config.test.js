@@ -8,6 +8,7 @@ describe('loadConfig', () => {
   beforeEach(() => {
     saved.DATABASE_URL = process.env.DATABASE_URL;
     saved.RABBITMQ_URL = process.env.RABBITMQ_URL;
+    saved.API_KEYS = process.env.API_KEYS;
     exitSpy = jest.spyOn(process, 'exit').mockImplementation(() => {
       throw new Error('process.exit called');
     });
@@ -15,7 +16,7 @@ describe('loadConfig', () => {
   });
 
   afterEach(() => {
-    for (const k of ['DATABASE_URL', 'RABBITMQ_URL']) {
+    for (const k of ['DATABASE_URL', 'RABBITMQ_URL', 'API_KEYS']) {
       if (saved[k] === undefined) delete process.env[k];
       else process.env[k] = saved[k];
     }
@@ -66,10 +67,12 @@ describe('loadConfig', () => {
   test('returns config when both vars are set', () => {
     process.env.DATABASE_URL = 'postgres://db';
     process.env.RABBITMQ_URL = 'amqp://mq';
+    process.env.API_KEYS = 'k1,k2';
     expect(loadConfig()).toEqual({
       databaseUrl: 'postgres://db',
       rabbitmqUrl: 'amqp://mq',
       port: 3000,
+      apiKeys: ['k1', 'k2'],
     });
     expect(PORT).toBe(3000);
     expect(exitSpy).not.toHaveBeenCalled();

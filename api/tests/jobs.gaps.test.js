@@ -1,5 +1,14 @@
 const request = require('supertest');
 
+// f7-1: /jobs requires X-API-Key from API_KEYS.
+const KEY = 'test-key-1';
+const savedApiKeys = process.env.API_KEYS;
+process.env.API_KEYS = `${KEY},other-key`;
+afterAll(() => {
+  if (savedApiKeys === undefined) delete process.env.API_KEYS;
+  else process.env.API_KEYS = savedApiKeys;
+});
+
 // Gap tests for POST /jobs (f3-1). The unit suite mocks src/db and the
 // publisher so it runs without any services. The integration suite uses the
 // real Postgres and is skipped when DATABASE_URL is unset. URLs are never printed.
@@ -39,16 +48,16 @@ afterEach(() => {
 });
 
 describe('POST /jobs (mocked db and publisher)', () => {
-  test('insert uses text and req.apiKey "dev"; publish gets {jobId, text}; update sets publishedAt', async () => {
+  test('insert uses text and req.apiKey from X-API-Key; publish gets {jobId, text}; update sets publishedAt', async () => {
     const { app, prisma, publisher } = loadApp({
       create: async ({ data }) => ({ ...JOB, text: data.text }),
       update: async () => ({}),
       publish: async () => {},
     });
-    const res = await request(app).post('/jobs').send({ text: 'hello' });
+    const res = await request(app).post('/jobs').set('X-API-Key', KEY).send({ text: 'hello' });
     expect(res.status).toBe(202);
     expect(res.body).toEqual({ jobId: JOB.id, status: 'queued' });
-    expect(prisma.job.create).toHaveBeenCalledWith({ data: { text: 'hello', apiKey: 'dev' } });
+    expect(prisma.job.create).toHaveBeenCalledWith({ data: { text: 'hello', apiKey: KEY } });
     expect(publisher.publish).toHaveBeenCalledWith({ jobId: JOB.id, text: 'hello' });
     expect(prisma.job.update).toHaveBeenCalledTimes(1);
     const arg = prisma.job.update.mock.calls[0][0];
@@ -71,7 +80,7 @@ describe('POST /jobs (mocked db and publisher)', () => {
         return {};
       },
     });
-    const res = await request(app).post('/jobs').send({ text: 'hello' });
+    const res = await request(app).post('/jobs').set('X-API-Key', KEY).send({ text: 'hello' });
     expect(res.status).toBe(202);
     expect(order).toEqual(['create', 'publish', 'update']);
   });
@@ -83,9 +92,9 @@ describe('POST /jobs (mocked db and publisher)', () => {
       update: async () => ({}),
       publish: async () => {},
     });
-    const res = await request(app).post('/jobs').send({ text });
+    const res = await request(app).post('/jobs').set('X-API-Key', KEY).send({ text });
     expect(res.status).toBe(202);
-    expect(prisma.job.create).toHaveBeenCalledWith({ data: { text, apiKey: 'dev' } });
+    expect(prisma.job.create).toHaveBeenCalledWith({ data: { text, apiKey: KEY } });
   });
 
   test('exactly 1 character is accepted', async () => {
@@ -94,7 +103,7 @@ describe('POST /jobs (mocked db and publisher)', () => {
       update: async () => ({}),
       publish: async () => {},
     });
-    const res = await request(app).post('/jobs').send({ text: 'a' });
+    const res = await request(app).post('/jobs').set('X-API-Key', KEY).send({ text: 'a' });
     expect(res.status).toBe(202);
   });
 
@@ -104,7 +113,7 @@ describe('POST /jobs (mocked db and publisher)', () => {
       update: async () => ({}),
       publish: async () => {},
     });
-    const res = await request(app).post('/jobs').send({ text: '' });
+    const res = await request(app).post('/jobs').set('X-API-Key', KEY).send({ text: '' });
     expect(res.status).toBe(400);
     expect(typeof res.body.error).toBe('string');
     expect(prisma.job.create).not.toHaveBeenCalled();
@@ -119,7 +128,7 @@ describe('POST /jobs (mocked db and publisher)', () => {
       update: async () => ({}),
       publish: async () => {},
     });
-    const res = await request(app).post('/jobs').send({ text: 'hello' });
+    const res = await request(app).post('/jobs').set('X-API-Key', KEY).send({ text: 'hello' });
     expect(res.status).toBe(500);
     expect(res.body).toEqual({ error: 'Internal Server Error' });
     expect(publisher.publish).not.toHaveBeenCalled();
@@ -136,7 +145,7 @@ describe('POST /jobs (mocked db and publisher)', () => {
         throw e;
       },
     });
-    const res = await request(app).post('/jobs').send({ text: 'hello' });
+    const res = await request(app).post('/jobs').set('X-API-Key', KEY).send({ text: 'hello' });
     expect(res.status).toBe(202);
     expect(res.body).toEqual({ jobId: JOB.id, status: 'queued' });
     expect(publisher.publish).toHaveBeenCalledTimes(1);
@@ -153,7 +162,7 @@ describe('POST /jobs (mocked db and publisher)', () => {
         throw new Error('channel is closed');
       },
     });
-    const res = await request(app).post('/jobs').send({ text: 'hello' });
+    const res = await request(app).post('/jobs').set('X-API-Key', KEY).send({ text: 'hello' });
     expect(res.status).toBe(202);
     expect(prisma.job.update).not.toHaveBeenCalled();
     const call = logger.error.mock.calls.find(([o]) => o && o.stage === 'publish');
@@ -168,7 +177,7 @@ describe('POST /jobs (mocked db and publisher)', () => {
         throw new Error(`connect failed amqp://app:${SECRET}@rabbitmq:5672`);
       },
     });
-    const res = await request(app).post('/jobs').send({ text: 'hello' });
+    const res = await request(app).post('/jobs').set('X-API-Key', KEY).send({ text: 'hello' });
     expect(res.status).toBe(202);
     const text = allLogText(logger);
     expect(text).not.toContain(SECRET);
@@ -188,7 +197,7 @@ describe('POST /jobs (mocked db and publisher)', () => {
         throw new Error(`postgresql://app:${SECRET}@postgres:5432/inference`);
       },
     });
-    const res = await request(app).post('/jobs').send({ text: 'hello' });
+    const res = await request(app).post('/jobs').set('X-API-Key', KEY).send({ text: 'hello' });
     expect(res.status).toBe(202);
     const text = allLogText(logger);
     expect(text).not.toContain(SECRET);
@@ -260,21 +269,21 @@ dbDescribe('POST /jobs with real Postgres', () => {
     return r.rows[0];
   }
 
-  test('exactly 2000 characters is stored with status queued and api_key dev', async () => {
+  test('exactly 2000 characters is stored with status queued and the caller api_key', async () => {
     const text = 'b'.repeat(2000);
-    const res = await request(app).post('/jobs').send({ text });
+    const res = await request(app).post('/jobs').set('X-API-Key', KEY).send({ text });
     expect(res.status).toBe(202);
     created.push(res.body.jobId);
     const r = await row(res.body.jobId);
     expect(r.text).toBe(text);
     expect(r.status).toBe('queued');
-    expect(r.api_key).toBe('dev');
+    expect(r.api_key).toBe(KEY);
     expect(r.published_at).not.toBeNull();
   });
 
   test('published_at update failing returns 202 and leaves the row with published_at NULL', async () => {
     failUpdate = true;
-    const res = await request(app).post('/jobs').send({ text: 'update will fail' });
+    const res = await request(app).post('/jobs').set('X-API-Key', KEY).send({ text: 'update will fail' });
     expect(res.status).toBe(202);
     expect(res.body.status).toBe('queued');
     created.push(res.body.jobId);
@@ -286,7 +295,7 @@ dbDescribe('POST /jobs with real Postgres', () => {
 
   test('publish rejecting returns 202 and leaves the row with published_at NULL', async () => {
     failPublish = true;
-    const res = await request(app).post('/jobs').send({ text: 'publish will fail' });
+    const res = await request(app).post('/jobs').set('X-API-Key', KEY).send({ text: 'publish will fail' });
     expect(res.status).toBe(202);
     expect(res.body.status).toBe('queued');
     created.push(res.body.jobId);
@@ -351,7 +360,7 @@ dbMqDescribe('POST /jobs with real Postgres and RabbitMQ', () => {
   });
 
   test('returns 202, sets published_at and enqueues exactly one {jobId, text} message', async () => {
-    const res = await request(app).post('/jobs').send({ text: 'Delivery was fast' });
+    const res = await request(app).post('/jobs').set('X-API-Key', KEY).send({ text: 'Delivery was fast' });
     expect(res.status).toBe(202);
     expect(res.body).toEqual({ jobId: expect.any(String), status: 'queued' });
     created.push(res.body.jobId);
