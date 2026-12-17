@@ -16,6 +16,7 @@
     "@prisma/client": "^7.10.1",
     "amqplib": "^2.4.2",
     "express": "^5.3.0",
+    "ioredis": "^6.2.0",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "zod": "^4.6.7"
@@ -27,5 +28,14 @@
   },
   "overrides": {
     "effect": "^3.22.1"
+  },
+  "jest": {
+    "setupFilesAfterEnv": [
+      "<rootDir>/tests/setup/redis.js"
+    ],
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "/tests/setup/"
+    ]
   }
 }
