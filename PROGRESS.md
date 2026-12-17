@@ -14,7 +14,7 @@
 - [x] f4-3 Consume loop with ack
 - [x] f5-1 Dockerfiles for API and worker
 - [x] f5-2 Compose services and smoke test
-- [ ] f6-1 Idempotent claim/complete and ack-after-commit audit
+- [x] f6-1 Idempotent claim/complete and ack-after-commit audit
 - [ ] f6-2 Failure test hook, retries and dead-letter queue
 - [ ] f7-1 API keys and job ownership
 - [ ] f7-2 Redis rate limiter

@@ -77,15 +77,19 @@ def handle_message(ch, method, properties, body):
         return
 
     if not db.claim(job_id):
-        log.warning("job not found job_id=%s", job_id)
-        ch.basic_nack(delivery_tag=tag, requeue=False)
+        log.info("duplicate_skipped job_id=%s", job_id)
+        ch.basic_ack(delivery_tag=tag)
         return
 
     result = model.predict([text])[0]
-    db.complete(job_id, result["label"], result["score"])
-    # Ack only after complete() has committed.
+    if db.complete(job_id, result["label"], result["score"]):
+        log.info("result_written job_id=%s", job_id)
+    else:
+        log.info("duplicate_skipped job_id=%s", job_id)
+    # Ack last: once acked, the broker forgets the message, so acking before the commit
+    # could lose the job on a crash. Acking after it at worst redelivers, and the
+    # guarded SQL in db.py makes a redelivery harmless.
     ch.basic_ack(delivery_tag=tag)
-    log.info("job done job_id=%s label=%s", job_id, result["label"])
 
 
 def main():

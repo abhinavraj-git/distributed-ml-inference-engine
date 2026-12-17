@@ -11,6 +11,9 @@ class FakeCursor:
     def __init__(self, rowcount):
         self.rowcount = rowcount
 
+    def fetchone(self):
+        return ("id",) if self.rowcount == 1 else None
+
 
 class FakeConn:
     def __init__(self, rowcount):
@@ -33,6 +36,9 @@ class FakeConn:
         assert self.entered and not self.exited, "execute called outside `with`"
         self.calls.append((query, params))
         return FakeCursor(self.rowcount)
+
+    def commit(self):
+        pass
 
 
 @pytest.fixture
@@ -66,13 +72,14 @@ def _common_sql_checks(sql):
     upper = sql.upper()
     assert upper.count("UPDATE") == 1
     assert upper.lstrip().startswith("UPDATE JOBS")
-    for banned in ("SELECT", "CREATE", "RETURNING", "INSERT", "DELETE"):
+    for banned in ("SELECT", "CREATE", "INSERT", "DELETE"):
         assert banned not in upper
     assert not re.search(r"[a-z]+[A-Z][a-zA-Z]*", sql.replace("UPDATE", "")), "camelCase identifier in SQL"
     assert "startedAt" not in sql and "completedAt" not in sql
     assert "{" not in sql and "%(" not in sql
     assert re.findall(r"%\w", sql) == ["%s"] * sql.count("%")
-    assert _norm(sql).endswith("WHERE id = %s")
+    assert "WHERE id = %s AND status" in _norm(sql)
+    assert _norm(sql).endswith("RETURNING id")
 
 
 def test_connect_uses_database_url(fake):
