@@ -1,0 +1,129 @@
+# Production stack. Only caddy is reachable from the internet.
+# Container URLs use service names.
+x-app-env: &app-env
+  DATABASE_URL: postgresql://${POSTGRES_USER:?POSTGRES_USER must be set in .env}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@postgres:5432/${POSTGRES_DB:?POSTGRES_DB must be set in .env}
+  RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:?RABBITMQ_DEFAULT_USER must be set in .env}:${RABBITMQ_DEFAULT_PASS:?RABBITMQ_DEFAULT_PASS must be set in .env}@rabbitmq:5672
+  REDIS_URL: redis://redis:6379
+
+# Settings passed explicitly; the test-hooks flag is a literal so .env cannot enable it.
+x-app-config: &app-config
+  API_KEYS: ${API_KEYS:?API_KEYS must be set in .env}
+  RATE_LIMIT_PER_MIN: ${RATE_LIMIT_PER_MIN:?RATE_LIMIT_PER_MIN must be set in .env}
+  MAX_QUEUE_DEPTH: ${MAX_QUEUE_DEPTH:?MAX_QUEUE_DEPTH must be set in .env}
+  MAX_BATCH_SIZE: ${MAX_BATCH_SIZE:?MAX_BATCH_SIZE must be set in .env}
+  MAX_BATCH_WAIT_MS: ${MAX_BATCH_WAIT_MS:?MAX_BATCH_WAIT_MS must be set in .env}
+  MAX_ATTEMPTS: ${MAX_ATTEMPTS:?MAX_ATTEMPTS must be set in .env}
+  MODEL_NAME: ${MODEL_NAME:?MODEL_NAME must be set in .env}
+  TORCH_THREADS: ${TORCH_THREADS:?TORCH_THREADS must be set in .env}
+  TEST_HOOKS: "0"
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER must be set in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB must be set in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+
+  redis:
+    image: redis:7
+    healthcheck:
+      test: ["CMD-SHELL", "[ \"$$(redis-cli ping)\" = PONG ]"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:?RABBITMQ_DEFAULT_USER must be set in .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?RABBITMQ_DEFAULT_PASS must be set in .env}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+
+  api:
+    image: ghcr.io/abhinavraj-git/ie-api:${TAG}
+    environment:
+      <<: [*app-env, *app-config]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 384m
+
+  worker:
+    image: ghcr.io/abhinavraj-git/ie-worker:${TAG}
+    environment:
+      <<: [*app-env, *app-config]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          memory: 900m
+
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      - api
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+
+volumes:
+  pgdata: {}
+  rabbitmq-data: {}
+  caddy-data: {}
