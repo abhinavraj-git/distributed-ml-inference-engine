@@ -66,4 +66,15 @@ const rateLimit = createRateLimiter({
   getLimit: () => parseRateLimit(process.env.RATE_LIMIT_PER_MIN),
 });
 
-module.exports = { rateLimit, createRateLimiter, windowFor };
+async function close() {
+  const c = client;
+  client = null;
+  if (!c) return;
+  try {
+    await c.quit();
+  } catch {
+    c.disconnect();
+  }
+}
+
+module.exports = { rateLimit, createRateLimiter, windowFor, close };

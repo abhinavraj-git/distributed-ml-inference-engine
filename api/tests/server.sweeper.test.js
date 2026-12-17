@@ -54,10 +54,13 @@ function loadServer({ initImpl = async () => {}, stopImpl = async () => {} } = {
     jest.doMock('../src/queue/publisher', () => publisher);
     jest.doMock('../src/app', () => app);
     jest.doMock('../src/jobs/sweeper', () => sweeper);
+    jest.doMock('../src/middleware/rateLimit', () => ({ close: jest.fn(async () => {}) }));
+    jest.doMock('../src/db', () => ({ $disconnect: jest.fn(async () => {}) }));
     ({ logger } = require('../src/config'));
     for (const lvl of ['info', 'warn', 'error', 'fatal']) {
       jest.spyOn(logger, lvl).mockImplementation((obj, msg) => {
-        if (msg === 'shutting down') order.push('log:shutting down');
+        const text = typeof obj === 'string' ? obj : msg;
+        if (text === 'shutdown started' || text === 'shutdown complete') order.push(`log:${text}`);
       });
     }
     require('../src/server');
@@ -114,7 +117,7 @@ describe('src/server.js sweeper wiring', () => {
   });
 
   test.each(['SIGTERM', 'SIGINT'])(
-    '%s awaits sweeper.stop, then logs shutting down, then exits 0',
+    '%s logs shutdown started, awaits sweeper.stop, logs shutdown complete, then exits 0',
     async (signal) => {
       let release;
       const gate = new Promise((r) => {
@@ -132,13 +135,14 @@ describe('src/server.js sweeper wiring', () => {
       release();
       await flush();
       expect(order).toEqual([
+        'log:shutdown started',
         'sweeper.stop:begin',
         'sweeper.stop:end',
-        'log:shutting down',
+        'log:shutdown complete',
         'exit:0',
       ]);
       expect(exit).toHaveBeenCalledWith(0);
-      const call = logger.info.mock.calls.find((c) => c[1] === 'shutting down');
+      const call = logger.info.mock.calls.find((c) => c[1] === 'shutdown started');
       expect(call[0]).toEqual({ signal });
     },
   );
