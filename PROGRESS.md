@@ -12,7 +12,7 @@
 - [x] f4-1 Worker model module
 - [x] f4-2 Worker state transitions in SQL
 - [x] f4-3 Consume loop with ack
-- [ ] f5-1 Dockerfiles for API and worker
+- [x] f5-1 Dockerfiles for API and worker
 - [ ] f5-2 Compose services and smoke test
 - [ ] f6-1 Idempotent claim/complete and ack-after-commit audit
 - [ ] f6-2 Failure test hook, retries and dead-letter queue
