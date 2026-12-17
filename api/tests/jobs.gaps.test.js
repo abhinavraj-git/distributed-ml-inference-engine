@@ -17,7 +17,12 @@ const SECRET = 'hunter2-supersecret-pw';
 
 function loadApp({ create, update, publish }) {
   const prisma = { job: { create: jest.fn(create), update: jest.fn(update) } };
-  const publisher = { init: jest.fn(), publish: jest.fn(publish), depth: jest.fn(async () => 0), close: jest.fn() };
+  const publisher = {
+    init: jest.fn(),
+    publish: jest.fn(publish),
+    depth: jest.fn(async () => 0),
+    close: jest.fn(),
+  };
   let app;
   let logger;
   jest.isolateModules(() => {
@@ -284,7 +289,10 @@ dbDescribe('POST /jobs with real Postgres', () => {
 
   test('published_at update failing returns 202 and leaves the row with published_at NULL', async () => {
     failUpdate = true;
-    const res = await request(app).post('/jobs').set('X-API-Key', KEY).send({ text: 'update will fail' });
+    const res = await request(app)
+      .post('/jobs')
+      .set('X-API-Key', KEY)
+      .send({ text: 'update will fail' });
     expect(res.status).toBe(202);
     expect(res.body.status).toBe('queued');
     created.push(res.body.jobId);
@@ -296,7 +304,10 @@ dbDescribe('POST /jobs with real Postgres', () => {
 
   test('publish rejecting returns 202 and leaves the row with published_at NULL', async () => {
     failPublish = true;
-    const res = await request(app).post('/jobs').set('X-API-Key', KEY).send({ text: 'publish will fail' });
+    const res = await request(app)
+      .post('/jobs')
+      .set('X-API-Key', KEY)
+      .send({ text: 'publish will fail' });
     expect(res.status).toBe(202);
     expect(res.body.status).toBe('queued');
     created.push(res.body.jobId);
@@ -361,7 +372,10 @@ dbMqDescribe('POST /jobs with real Postgres and RabbitMQ', () => {
   });
 
   test('returns 202, sets published_at and enqueues exactly one {jobId, text} message', async () => {
-    const res = await request(app).post('/jobs').set('X-API-Key', KEY).send({ text: 'Delivery was fast' });
+    const res = await request(app)
+      .post('/jobs')
+      .set('X-API-Key', KEY)
+      .send({ text: 'Delivery was fast' });
     expect(res.status).toBe(202);
     expect(res.body).toEqual({ jobId: expect.any(String), status: 'queued' });
     created.push(res.body.jobId);

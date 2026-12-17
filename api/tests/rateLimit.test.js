@@ -219,34 +219,70 @@ describe('createRateLimiter', () => {
   }
 
   test('key is rl:<apiKey>:<minute>; INCR then EXPIRE key 60 in one MULTI', async () => {
-    const { multiSpy, calls } = await run({ exec: () => [[null, 1], [null, 1]] });
+    const { multiSpy, calls } = await run({
+      exec: () => [
+        [null, 1],
+        [null, 1],
+      ],
+    });
     expect(multiSpy).toHaveBeenCalledTimes(1);
     expect(calls).toEqual([['incr', RL_KEY], ['expire', RL_KEY, 60], ['exec']]);
   });
 
   test('reads the clock once', async () => {
     const now = jest.fn(() => NOW);
-    await run({ exec: () => [[null, 1], [null, 1]], now });
+    await run({
+      exec: () => [
+        [null, 1],
+        [null, 1],
+      ],
+      now,
+    });
     expect(now).toHaveBeenCalledTimes(1);
   });
 
   test('key rolls over with the minute', async () => {
-    const a = await run({ exec: () => [[null, 1], [null, 1]], now: () => 1797506760000 + 59999 });
-    const b = await run({ exec: () => [[null, 1], [null, 1]], now: () => 1797506760000 + 60000 });
+    const a = await run({
+      exec: () => [
+        [null, 1],
+        [null, 1],
+      ],
+      now: () => 1797506760000 + 59999,
+    });
+    const b = await run({
+      exec: () => [
+        [null, 1],
+        [null, 1],
+      ],
+      now: () => 1797506760000 + 60000,
+    });
     expect(a.calls[0]).toEqual(['incr', `rl:${KEY}:29958446`]);
     expect(b.calls[0]).toEqual(['incr', `rl:${KEY}:29958447`]);
   });
 
-  test.each([[1], [2], [3]])('count %d <= limit 3 calls next() with no args and no header', async (count) => {
-    const { next, res } = await run({ exec: () => [[null, count], [null, 1]] });
-    expect(next).toHaveBeenCalledTimes(1);
-    expect(next.mock.calls[0]).toEqual([]);
-    expect(res.set).not.toHaveBeenCalled();
-    expect(logger.warn).not.toHaveBeenCalled();
-  });
+  test.each([[1], [2], [3]])(
+    'count %d <= limit 3 calls next() with no args and no header',
+    async (count) => {
+      const { next, res } = await run({
+        exec: () => [
+          [null, count],
+          [null, 1],
+        ],
+      });
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(next.mock.calls[0]).toEqual([]);
+      expect(res.set).not.toHaveBeenCalled();
+      expect(logger.warn).not.toHaveBeenCalled();
+    },
+  );
 
   test('count above limit calls next(err) with status 429 and sets Retry-After', async () => {
-    const { next, res } = await run({ exec: () => [[null, 4], [null, 1]] });
+    const { next, res } = await run({
+      exec: () => [
+        [null, 4],
+        [null, 1],
+      ],
+    });
     expect(next).toHaveBeenCalledTimes(1);
     const [err] = next.mock.calls[0];
     expect(err).toBeInstanceOf(Error);
@@ -259,7 +295,10 @@ describe('createRateLimiter', () => {
   test('Retry-After is a whole-second string in 1..60', async () => {
     for (const offset of [0, 1, 59000, 59999, 30500]) {
       const { res } = await run({
-        exec: () => [[null, 99], [null, 1]],
+        exec: () => [
+          [null, 99],
+          [null, 1],
+        ],
         now: () => 1797506760000 + offset,
       });
       const value = res.set.mock.calls[0][1];
@@ -280,12 +319,18 @@ describe('createRateLimiter', () => {
     'INCR per-command error': () => {
       const e = new Error(`WRONGTYPE ${RL_KEY} ${URL}`);
       e.name = 'ReplyError';
-      return [[e, null], [null, 1]];
+      return [
+        [e, null],
+        [null, 1],
+      ];
     },
     'EXPIRE per-command error': () => {
       const e = new Error(`ERR ${RL_KEY} ${URL}`);
       e.name = 'ReplyError';
-      return [[null, 1], [e, null]];
+      return [
+        [null, 1],
+        [e, null],
+      ];
     },
   };
 
@@ -314,7 +359,10 @@ describe('createRateLimiter', () => {
 
   test('getClient throwing also fails open with one warn', async () => {
     const { next } = await run({
-      exec: () => [[null, 1], [null, 1]],
+      exec: () => [
+        [null, 1],
+        [null, 1],
+      ],
       getClient: () => {
         throw new Error(`bad url ${URL}`);
       },
@@ -343,7 +391,10 @@ describe('default rateLimit client', () => {
         const chain = {
           incr: () => chain,
           expire: () => chain,
-          exec: async () => [[null, 1], [null, 1]],
+          exec: async () => [
+            [null, 1],
+            [null, 1],
+          ],
         };
         return chain;
       }
@@ -398,7 +449,10 @@ describe('app wiring /jobs: key check, then limiter, then validation', () => {
         exec: async () => {
           const n = (counts.get(k) || 0) + 1;
           counts.set(k, n);
-          return [[null, n], [null, 1]];
+          return [
+            [null, n],
+            [null, 1],
+          ];
         },
       };
       return chain;
@@ -419,7 +473,12 @@ describe('app wiring /jobs: key check, then limiter, then validation', () => {
         update: jest.fn(async () => ({})),
       },
     };
-    const publisher = { init: jest.fn(), publish: jest.fn(async () => {}), depth: jest.fn(async () => 0), close: jest.fn() };
+    const publisher = {
+      init: jest.fn(),
+      publish: jest.fn(async () => {}),
+      depth: jest.fn(async () => 0),
+      close: jest.fn(),
+    };
     let app;
     let logger;
     jest.isolateModules(() => {

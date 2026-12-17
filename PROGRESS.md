@@ -22,7 +22,7 @@
 - [x] f8-1 The sweeper
 - [x] f8-2 Graceful shutdown
 - [x] f8-3 The chaos test
-- [ ] f9-1 GET /health, lint/format config, CI workflow
+- [x] f9-1 GET /health, lint/format config, CI workflow
 - [ ] f9-2 Provision the VM, production compose and Caddyfile
 - [ ] f9-3 Build, push, deploy with health gate and rollback
 - [ ] f10-1 One PyTorch thread per worker and dynamic batching

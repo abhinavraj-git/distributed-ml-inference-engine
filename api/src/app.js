@@ -20,6 +20,8 @@ app.use((req, res, next) => {
   next();
 });
 
+app.use('/health', require('./routes/health'));
+
 app.use('/jobs', requireApiKey, rateLimit, require('./routes/jobs'));
 
 app.use(notFound);

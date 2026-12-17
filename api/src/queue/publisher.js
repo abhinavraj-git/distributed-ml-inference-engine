@@ -33,7 +33,10 @@ async function connectWithRetry(url) {
       return await amqp.connect(url);
     } catch (err) {
       if (attempt === MAX_ATTEMPTS) {
-        logger.warn({ attempt, maxAttempts: MAX_ATTEMPTS, code: err.code }, 'RabbitMQ connect failed');
+        logger.warn(
+          { attempt, maxAttempts: MAX_ATTEMPTS, code: err.code },
+          'RabbitMQ connect failed',
+        );
         break;
       }
       const delayMs = Math.min(MAX_DELAY_MS, BASE_DELAY_MS * 2 ** (attempt - 1));
@@ -137,7 +140,9 @@ async function getDepthChannel() {
     return depthChannel;
   }
   depthChannel = ch;
-  ch.on('error', (err) => logger.warn({ name: err.name, code: err.code }, 'RabbitMQ depth channel error'));
+  ch.on('error', (err) =>
+    logger.warn({ name: err.name, code: err.code }, 'RabbitMQ depth channel error'),
+  );
   ch.on('close', () => {
     if (depthChannel === ch) depthChannel = null;
   });
@@ -182,7 +187,10 @@ function depth() {
       },
       (err) => {
         cachedDepth = null;
-        logger.warn({ name: err.name, code: err.code }, 'queue depth unavailable, allowing request');
+        logger.warn(
+          { name: err.name, code: err.code },
+          'queue depth unavailable, allowing request',
+        );
         return null;
       },
     )
