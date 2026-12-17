@@ -247,7 +247,8 @@ def test_claim_false_acks_no_predict(rec, monkeypatch):
     ]
 
 
-@pytest.mark.parametrize("where", ["claim", "predict", "complete"])
+# Only claim errors propagate; predict/complete errors go through handle_failure (f6-2 tests).
+@pytest.mark.parametrize("where", ["claim"])
 def test_exceptions_propagate_without_ack_or_nack(rec, monkeypatch, where):
     exc = RuntimeError(f"{where} failed")
     if where == "claim":

@@ -36,3 +36,17 @@ def complete(job_id, label, score) -> bool:
         changed = cur.fetchone() is not None
         conn.commit()
         return changed
+
+
+def mark_failed(job_id, error) -> bool:
+    with _connect() as conn:
+        cur = conn.execute(
+            "UPDATE jobs"
+            " SET status = 'failed', error = %s"
+            " WHERE id = %s AND status <> 'done'"
+            " RETURNING id",
+            (error, job_id),
+        )
+        changed = cur.fetchone() is not None
+        conn.commit()
+        return changed
