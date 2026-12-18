@@ -73,7 +73,10 @@ services:
   worker:
     build: ./worker
     env_file: .env
-    environment: *app-env
+    environment:
+      <<: *app-env
+      # The shell can override .env here (e.g. a benchmark run), without editing .env.
+      MAX_BATCH_SIZE: ${MAX_BATCH_SIZE:?MAX_BATCH_SIZE must be set in .env}
     depends_on:
       postgres:
         condition: service_healthy
