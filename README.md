@@ -12,7 +12,7 @@ https://52-66-244-193.sslip.io
 ## Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
   client["Client (curl, k6)"]
   gha["GitHub Actions"]
   ghcr["GHCR"]
