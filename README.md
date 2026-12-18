@@ -4,7 +4,7 @@ An async sentiment-inference service that keeps every job through worker crashes
 
 ## Live
 
-https://52-66-244-193.sslip.io
+[https://52-66-244-193.sslip.io/health](https://52-66-244-193.sslip.io/health)
 
 - `GET /health` is public.
 - `/jobs` needs an API key in the `X-API-Key` header. No key is published here.
