@@ -10,7 +10,7 @@ Write the README and its design decisions.
 
 1. One-line pitch
 2. Live link
-3. Architecture diagram (Mermaid)
+3. Architecture diagram (an image at docs/architecture.png)
 4. How failure recovery works
 5. Benchmark table and chart
 6. Design decisions and trade-offs
@@ -87,6 +87,7 @@ The section also has at least one accepted trade-off. Document this one: when pr
 ## Files
 
 - `README.md` (edit)
+- `docs/architecture.png`
 
 ## Acceptance criteria
 

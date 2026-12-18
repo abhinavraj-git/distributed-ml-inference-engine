@@ -11,48 +11,12 @@ https://52-66-244-193.sslip.io
 
 ## Architecture
 
-```mermaid
-flowchart TB
-  client["Client (curl, k6)"]
-  gha["GitHub Actions"]
-  ghcr["GHCR"]
-  report["scripts/report.js"]
-
-  subgraph vm["VM (deploy/docker-compose.prod.yml)"]
-    caddy["Caddy (HTTPS)"]
-    subgraph apibox["Express API"]
-      api["POST /jobs, GET /jobs/:id, GET /health"]
-      sweeper["Sweeper (every 30 s)"]
-    end
-    redis[("Redis")]
-    pg[("PostgreSQL")]
-    mq["RabbitMQ inference.jobs"]
-    dlq["inference.jobs.dlq"]
-    worker["Worker x1 (DistilBERT, CPU)"]
-  end
-
-  client -- "1 HTTPS" --> caddy
-  caddy -- "2 reverse_proxy api:3000" --> api
-  api -- "3 INCR + EXPIRE (rate limit)" --> redis
-  api -. "4 queue depth check" .-> mq
-  api -- "5 INSERT job" --> pg
-  api -- "6 publish (confirm), then set publishedAt" --> mq
-  mq -- "7 deliver (prefetch = MAX_BATCH_SIZE)" --> worker
-  worker -- "8 claim, write result, commit" --> pg
-  worker -. "8b ack after commit" .-> mq
-  mq -- "9 via jobs.dlx after MAX_ATTEMPTS or for a malformed message" --> dlq
-  client -- "10 poll GET /jobs/:id" --> caddy
-  sweeper -- "11 read unpublished jobs" --> pg
-  sweeper -- "12 republish" --> mq
-  gha -- "13 push ie-api, ie-worker" --> ghcr
-  gha -- "14 deploy over SSH" --> vm
-  vm -. "pull images" .-> ghcr
-  report -. "SQL via psql" .-> pg
-```
+![Architecture diagram](docs/architecture.png)
 
 - Caddy runs only on the VM. Locally, clients call the API on port 3000. All k6 runs were local.
 - Arrow 4 runs before the insert. Over `MAX_QUEUE_DEPTH` the API answers 503 and writes nothing.
-- Arrow 9: the worker retries a failed job by republishing it with `x-attempt + 1`. At `MAX_ATTEMPTS` (3 in `.env.example`) it marks the job failed and nacks it with `requeue=False`. The `jobs.dlx` exchange routes it to `inference.jobs.dlq`. A malformed message is also nacked with requeue=False and goes to the same queue.
+- Arrow 10 also reads the job row from PostgreSQL.
+- Arrow 9a: the worker retries a failed job by republishing it with `x-attempt + 1`, then acks the old message. Arrow 9: at `MAX_ATTEMPTS` (3 in `.env.example`) it marks the job failed and nacks it with `requeue=False`. The `jobs.dlx` exchange routes it to `inference.jobs.dlq`. A malformed message is also nacked with `requeue=False` and goes to the same queue.
 - The Sweeper runs inside the API process (`api/src/jobs/sweeper.js`).
 - Arrow 14 runs only after CI passes on a push to main. The VM then runs `up -d --scale worker=1`, so the live VM runs one worker. A health gate checks `/health` up to 30 times, 10 s apart.
 - Worker settings in `.env.example`: `TORCH_THREADS=1`, `MAX_BATCH_SIZE=16`, `MAX_BATCH_WAIT_MS=50`.

@@ -85,8 +85,18 @@ else
   pass "no demo/video link"
 fi
 
-# 4. Mermaid, live link, chart, attempt1 CSV.
-grep -q '^```mermaid' "$R" && pass "mermaid block present" || fail "no mermaid block"
+# 4. Architecture image, live link, chart, attempt1 CSV.
+grep -qxF '![Architecture diagram](docs/architecture.png)' "$R" && pass "architecture image line present" \
+  || fail "no '![Architecture diagram](docs/architecture.png)' line"
+if [ -f docs/architecture.png ]; then
+  pass "docs/architecture.png exists"
+  SIG=$(head -c 8 docs/architecture.png | od -An -tx1 | tr -d ' \n')
+  [ "$SIG" = 89504e470d0a1a0a ] && pass "docs/architecture.png starts with the PNG signature" \
+    || fail "docs/architecture.png does not start with the PNG signature (got $SIG)"
+else
+  fail "docs/architecture.png missing on disk"
+fi
+grep -q '^```mermaid' "$R" && fail "README still has a mermaid block" || pass "no mermaid block"
 LIVE=$(section 'Live')
 printf '%s\n' "$LIVE" | grep -qF 'https://52-66-244-193.sslip.io' && pass "live link in Live section" || fail "live link missing from Live section"
 printf '%s\n' "$LIVE" | grep -q '/health' && printf '%s\n' "$LIVE" | grep -q '/jobs' \

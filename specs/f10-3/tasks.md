@@ -5,7 +5,7 @@ No task starts the server, starts or stops containers, runs curl, or writes or r
 - [x] 1. Read the sources named in the design: `bench/results.csv`, `bench/results-attempt1.csv`, `specs/f8-3/review.md` (line 29), `docker-compose.yml`, `deploy/docker-compose.prod.yml`, `deploy/Caddyfile`, `.env.example`, `.github/workflows/deploy.yml`, `scripts/*`, `api/src/**`, `api/Dockerfile`, `worker/*.py`. Files: none (read only)
 - [x] 2. Write the title and one-line pitch above `## Rollback`. Files: `README.md`
 - [x] 3. Write `## Live`: the link https://52-66-244-193.sslip.io; `/health` is public; `/jobs` needs `X-API-Key`; no key. Files: `README.md`
-- [x] 4. Write `## Architecture`: the Mermaid `flowchart LR` with arrows 1–14 as the design gives them (4 dashed; the Sweeper inside the API box; 1 worker on the VM), the unnumbered dotted `report.js` → PostgreSQL arrow, and short notes:
+- [x] 4. Write `## Architecture`: an image at docs/architecture.png with arrows 1–14 as the design gives them (4 dashed; the Sweeper inside the API box; 1 worker on the VM), the unnumbered dotted `report.js` → PostgreSQL arrow, and short notes:
   - Caddy runs only on the VM.
   - The attempt limit is `MAX_ATTEMPTS` (3 in `.env.example`).
   - The VM runs 1 worker (`--scale worker=1`).
