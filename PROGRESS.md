@@ -28,4 +28,4 @@
 - [x] f10-1 One PyTorch thread per worker and dynamic batching
   - Machine: Apple M2, 8 cores (`sysctl -n hw.ncpu` = 8), 8 GiB RAM (`hw.memsize` = 8589934592); Docker: 8 CPUs (`NCPU` = 8), 6.74 GiB memory (`MemTotal` = 7239725056).
 - [x] f10-2 report.js, k6 load script, benchmark matrix
-- [ ] f10-3 README, design decisions, demo video
+- [x] f10-3 README, design decisions
