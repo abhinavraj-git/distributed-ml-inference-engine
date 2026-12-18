@@ -26,5 +26,5 @@ def predict(texts):
     if not texts:
         return []
     pipe = load()
-    results = pipe(texts, truncation=True)
+    results = pipe(texts, truncation=True, batch_size=len(texts))
     return [{"label": str(r["label"]), "score": float(r["score"])} for r in results]

@@ -38,6 +38,26 @@ def complete(job_id, label, score) -> bool:
         return changed
 
 
+def complete_batch(rows) -> set[str]:
+    """Write every (job_id, label, score) in one transaction; return the ids that changed."""
+    if not rows:
+        return set()
+    written = set()
+    with _connect() as conn:
+        for job_id, label, score in rows:
+            cur = conn.execute(
+                "UPDATE jobs"
+                " SET status = 'done', label = %s, score = %s, completed_at = now()"
+                " WHERE id = %s AND status <> 'done'"
+                " RETURNING id",
+                (label, score, job_id),
+            )
+            if cur.fetchone() is not None:
+                written.add(job_id)
+        conn.commit()
+    return written
+
+
 def mark_failed(job_id, error) -> bool:
     with _connect() as conn:
         cur = conn.execute(

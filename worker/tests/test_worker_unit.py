@@ -293,9 +293,37 @@ def test_main_empty_rabbitmq_url(rec, monkeypatch):
     assert names(rec) == []
 
 
-def test_main_loads_model_before_connect_and_consumes(rec, monkeypatch):
+class LoopChannel(FakeChannel):
+    """Records every call; consume() idles once and sets the stop flag, ending main's loop."""
+
+    def consume(self, queue, auto_ack=False, inactivity_timeout=None):
+        self.rec.calls.append(
+            ("consume", (queue,), {"auto_ack": auto_ack, "inactivity_timeout": inactivity_timeout})
+        )
+        worker._stopping = True
+        return iter([(None, None, None)])
+
+
+def _fake_torch(rec):
+    return SimpleNamespace(
+        set_num_threads=lambda n: rec.calls.append(("set_num_threads", (n,), {})),
+        get_num_threads=lambda: 1,
+    )
+
+
+@pytest.mark.parametrize("batch_env,prefetch", [(None, 16), ("16", 16), ("1", 1), ("7", 7)])
+def test_main_loads_model_before_connect_and_consumes(rec, monkeypatch, batch_env, prefetch):
     monkeypatch.setenv("RABBITMQ_URL", SECRET_URL)
-    ch = FakeChannel(rec)
+    if batch_env is None:
+        monkeypatch.delenv("MAX_BATCH_SIZE", raising=False)
+    else:
+        monkeypatch.setenv("MAX_BATCH_SIZE", batch_env)
+    monkeypatch.delenv("TORCH_THREADS", raising=False)
+    monkeypatch.delenv("MAX_BATCH_WAIT_MS", raising=False)
+    monkeypatch.setattr(worker, "_stopping", False)
+    monkeypatch.setattr(worker, "torch", _fake_torch(rec))
+    monkeypatch.setattr(worker.signal, "signal", lambda s, h: None)
+    ch = LoopChannel(rec)
 
     class FakeConn:
         def __init__(self, params):
@@ -304,11 +332,15 @@ def test_main_loads_model_before_connect_and_consumes(rec, monkeypatch):
         def channel(self):
             return ch
 
+        def close(self):
+            rec.calls.append(("close", (), {}))
+
     monkeypatch.setattr(pika, "BlockingConnection", FakeConn)
     worker.main()
 
     n = names(rec)
-    assert n.index("load") < n.index("connect")
+    assert n.index("set_num_threads") < n.index("load") < n.index("connect")
+    assert ("set_num_threads", (1,), {}) in rec.calls
     assert n.count("load") == 1
     assert n[n.index("connect") + 1 : n.index("connect") + 5] == [
         "exchange_declare",
@@ -318,17 +350,17 @@ def test_main_loads_model_before_connect_and_consumes(rec, monkeypatch):
     ]
 
     qos = [c for c in rec.calls if c[0] == "basic_qos"]
-    assert qos == [("basic_qos", (), {"prefetch_count": 1})]
+    assert qos == [("basic_qos", (), {"prefetch_count": prefetch})]
 
-    consume = [c for c in rec.calls if c[0] == "basic_consume"]
+    consume = [c for c in rec.calls if c[0] == "consume"]
     assert len(consume) == 1
-    kw = consume[0][2]
-    assert kw["queue"] == "inference.jobs"
-    assert kw["auto_ack"] is False
-    assert kw["on_message_callback"] is worker.handle_message
+    assert consume[0][1] == ("inference.jobs",)
+    assert consume[0][2]["auto_ack"] is False
 
-    assert n.index("basic_qos") < n.index("basic_consume") < n.index("start_consuming")
-    assert n[-1] == "start_consuming"
+    assert "basic_consume" not in n
+    assert "start_consuming" not in n
+    assert n.index("basic_qos") < n.index("consume") < n.index("close")
+    assert n[-1] == "close"
 
 
 def test_main_propagates_load_failure_without_connecting(rec, monkeypatch):
