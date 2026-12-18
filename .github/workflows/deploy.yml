@@ -75,6 +75,8 @@ jobs:
             export TAG
             docker compose --env-file .env -f docker-compose.prod.yml pull
             docker compose --env-file .env -f docker-compose.prod.yml up -d --scale worker=1
+            # Free disk space from the previous image versions once the new ones are running, so the next pull does not fail with "no space left on device".
+            docker image prune -af
             # Up to 30 tries, 10 s apart: about 5 minutes for migrations, model load and the certificate.
             for i in $(seq 1 30); do
               if curl -fsS --max-time 10 "https://$DOMAIN/health"; then
