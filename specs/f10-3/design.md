@@ -22,7 +22,7 @@ Read-only sources:
    - `/health` is public (`api/src/app.js` mounts it before `requireApiKey`).
    - `/jobs` needs `X-API-Key`.
    - No key appears.
-3. **`## Architecture`**: a Mermaid `flowchart LR` with these numbered arrows:
+3. **`## Architecture`**: an image at docs/architecture.png with these numbered arrows:
    1. Client (curl, k6) → Caddy. **Note:** Caddy runs only on the VM. Locally the client calls the API on :3000, and all k6 runs were local.
    2. Caddy → Express API (`reverse_proxy api:3000`, `deploy/Caddyfile`).
    3. API → Redis: `INCR` + `EXPIRE 60` in one MULTI on key `rl:<key>:<minute>` (`api/src/middleware/rateLimit.js`).
